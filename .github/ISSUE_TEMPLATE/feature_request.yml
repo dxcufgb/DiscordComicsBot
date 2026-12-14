@@ -6,7 +6,7 @@ body:
     id: idea
     attributes:
       label: What would you like?
-      description: Describe the feature and the situation at the table where you would use it.
+      description: Describe the feature and how you would use it on your server.
     validations:
       required: true
   - type: textarea

@@ -4,7 +4,6 @@
 
 ## Checked
 
-- [ ] `npm test` passes
-- [ ] Tried against a running Foundry server (Foundry version: )
-- [ ] CHANGELOG.md has an entry under the next version
-- [ ] Wiki or docs/ updated if commands or configuration changed
+- [ ] `ruff check .`, `ruff format --check .` and `pytest -q` pass
+- [ ] Tried against a running bot (feeds polled, comics posted) if behaviour changed
+- [ ] README / wiki updated if commands, configuration or the installers changed
