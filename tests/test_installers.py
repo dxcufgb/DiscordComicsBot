@@ -155,6 +155,30 @@ def test_updater_is_shipped_in_both_archives():
         assert "comicsbot/updater.py" in {name for name, _ in build_release.collect(ROOT, platform)}
 
 
+def test_christmas_card_is_shipped_byte_for_byte_in_every_archive(tmp_path):
+    import sys
+    import tarfile
+    import zipfile
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_release
+
+    card = (ROOT / "comicsbot" / "assets" / "christmas-card.jpg").read_bytes()
+    archives = [p for p in build_release.build(tmp_path, version="9.9.9") if p.name.endswith((".tar.gz", ".zip"))]
+    assert len(archives) == 4
+    for path in archives:
+        name = path.name
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(path) as archive:
+                member = next(n for n in archive.namelist() if n.endswith("/comicsbot/assets/christmas-card.jpg"))
+                assert archive.read(member) == card, name
+        else:
+            with tarfile.open(path) as tar:
+                member = next(m for m in tar if m.name.endswith("/comicsbot/assets/christmas-card.jpg"))
+                assert member.mode == 0o644
+                assert tar.extractfile(member).read() == card, name
+
+
 @pytest.mark.skipif(not shutil.which("shellcheck"), reason="shellcheck is not installed")
 def test_shellcheck():
     subprocess.run(["shellcheck", "install.sh", "start-bot.sh", ".github/check-linux-layout.sh"], cwd=ROOT, check=True)

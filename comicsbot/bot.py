@@ -7,6 +7,8 @@ import hashlib
 import json
 import logging
 from datetime import datetime
+from io import BytesIO
+from pathlib import Path
 
 import aiohttp
 import discord
@@ -20,7 +22,12 @@ from .storage import State
 
 log = logging.getLogger(__name__)
 
-CHRISTMAS_GIF = "https://tenor.com/view/merry-christmas-gif-church-gif-10346745427738870662"
+CHRISTMAS_CARD = Path(__file__).resolve().parent / "assets" / "christmas-card.jpg"
+CHRISTMAS_TEXT = "Merry Christmas! \N{CHRISTMAS TREE}"
+# The card goes out on December 24 from this hour (host time) until midnight.
+CHRISTMAS_HOUR = 9
+# How often to look whether a card is due; independent of the feed interval, which may be hours.
+CHRISTMAS_CHECK_MINUTES = 10
 MAX_CONCURRENT_FETCHES = 4
 # Pauses before each retry of a failed slash command sync (seconds).
 SYNC_RETRY_DELAYS = (10, 30, 90)
@@ -72,6 +79,8 @@ class ComicsBot(discord.Client):
 
         self.poll_feeds.change_interval(seconds=self.config.interval)
         self.poll_feeds.start()
+        if self.config.christmas_greeting:
+            self.christmas_cards.start()
 
     def commands_hash(self) -> str:
         """Short fingerprint of the command definitions, to tell whether they changed since the last sync."""
@@ -110,6 +119,7 @@ class ComicsBot(discord.Client):
 
     async def close(self) -> None:
         self.poll_feeds.cancel()
+        self.christmas_cards.cancel()
         await super().close()
         if self.session:
             await self.session.close()
@@ -214,9 +224,6 @@ class ComicsBot(discord.Client):
                 if guild_id is None or guild.id == guild_id:
                     await self._deliver(guild, results)
 
-            if guild_id is None and comic is None:
-                await self._maybe_send_christmas_greeting()
-
     def comics_channel(self, guild: discord.Guild) -> discord.TextChannel | None:
         guild_state = self.state.guilds.get(str(guild.id))
         channel_id = guild_state and guild_state.get("channel_id")
@@ -256,19 +263,54 @@ class ComicsBot(discord.Client):
                 sub["last_id"] = entry.id
                 self.state.save()
 
-    async def _maybe_send_christmas_greeting(self) -> None:
-        if not self.config.christmas_greeting:
+    # -- Christmas card ---------------------------------------------------
+
+    @tasks.loop(minutes=CHRISTMAS_CHECK_MINUTES)
+    async def christmas_cards(self) -> None:
+        try:
+            await self.send_christmas_cards()
+        except Exception:
+            log.exception("Christmas card check failed")
+
+    @christmas_cards.before_loop
+    async def _before_christmas_cards(self) -> None:
+        await self.wait_until_ready()
+
+    async def send_christmas_cards(self, now: datetime | None = None) -> None:
+        """On December 24, post the card in every comics channel that has not had it this year."""
+        now = now or datetime.now()
+        if not self.config.christmas_greeting or (now.month, now.day) != (12, 24) or now.hour < CHRISTMAS_HOUR:
             return
-        now = datetime.now()
-        in_window = now.month == 12 and (now.day in (25, 26) or (now.day == 24 and now.hour >= 12))
-        if not in_window or self.state.christmas_year == now.year:
+        # Up to 2.3.2 one year was recorded for all servers.
+        if self.state.christmas_year == now.year:
             return
-        self.state.christmas_year = now.year
-        self.state.save()
-        for guild in self.guilds:
-            channel = self.comics_channel(guild)
-            if channel:
-                try:
-                    await channel.send(CHRISTMAS_GIF)
-                except discord.HTTPException:
-                    log.exception("Failed to send Christmas greeting to %s", guild.name)
+        card: bytes | None = None
+        for guild in list(self.guilds):
+            try:
+                guild_state = self.state.guilds.get(str(guild.id))
+                channel_id = guild_state and guild_state.get("channel_id")
+                if not channel_id or self.state.christmas_sent.get(str(channel_id)) == now.year:
+                    continue
+                channel = self.comics_channel(guild)
+                if channel is None:
+                    continue
+                if not channel.permissions_for(guild.me).attach_files:
+                    log.warning(
+                        "Missing the Attach Files permission for the Christmas card in #%s in %s",
+                        channel.name,
+                        guild.name,
+                    )
+                    continue
+                if card is None:
+                    card = await asyncio.to_thread(CHRISTMAS_CARD.read_bytes)
+                await channel.send(
+                    CHRISTMAS_TEXT,
+                    file=discord.File(BytesIO(card), filename=CHRISTMAS_CARD.name),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                # Recorded only after a successful send, so a failed channel is tried again.
+                self.state.christmas_sent[str(channel_id)] = now.year
+                self.state.save()
+                log.info("Sent the Christmas card to %s", guild.name)
+            except Exception:
+                log.exception("Failed to send the Christmas card to %s", guild.name)
