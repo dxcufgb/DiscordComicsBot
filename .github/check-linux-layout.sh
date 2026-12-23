@@ -8,6 +8,7 @@ test "$(sudo stat -c '%U:%G %a' "$dir/.env")" = "comicsbot:comicsbot 600"
 test "$(sudo stat -c '%U:%G %a' "$dir/data")" = "comicsbot:comicsbot 750"
 test "$(stat -c '%U:%G' "$dir/.venv/bin/python")" = "root:root"
 test "$(stat -c '%U:%G %a' "$dir/start-bot.sh")" = "root:root 755"
+sudo -u comicsbot test -r "$dir/comicsbot/assets/christmas-card.jpg"
 bad="$(sudo find "$dir" \( -path "$dir/data" -o -path "$dir/.env" \) -prune -o ! -type l \( ! -user root -o -perm /022 \) -print)"
 if [ -n "$bad" ]; then
     echo "changeable by an account other than root:" >&2

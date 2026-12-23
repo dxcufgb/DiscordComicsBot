@@ -26,7 +26,8 @@ class State:
           "comics": {"<name>": {"url": "<feed url>"}},
           "guilds": {"<guild id>": {"channel_id": <int|null>,
                                     "subscriptions": {"<name>": {"last_id": <str|null>}}}},
-          "christmas_year": <int|null>,
+          "christmas_year": <int|null>,  # up to 2.3.2: the year the greeting went to all servers
+          "christmas_sent": {"<channel id>": <year>},  # channels that got the Christmas card
           "bot_version": <str|null>,  # version that last ran, to notice upgrades (added in 2.3)
           "commands_hash": <str|null> # fingerprint of the last synced slash commands (added in 2.5)
         }
@@ -38,6 +39,8 @@ class State:
         self.comics: dict[str, dict[str, Any]] = data.get("comics", {})
         self.guilds: dict[str, dict[str, Any]] = data.get("guilds", {})
         self.christmas_year: int | None = data.get("christmas_year")
+        christmas_sent = data.get("christmas_sent")
+        self.christmas_sent: dict[str, int] = christmas_sent if isinstance(christmas_sent, dict) else {}
         version = data.get("bot_version")
         self.bot_version: str | None = version if isinstance(version, str) else None
         commands_hash = data.get("commands_hash")
@@ -59,6 +62,7 @@ class State:
             "comics": self.comics,
             "guilds": self.guilds,
             "christmas_year": self.christmas_year,
+            "christmas_sent": self.christmas_sent,
             "bot_version": self.bot_version,
             "commands_hash": self.commands_hash,
         }

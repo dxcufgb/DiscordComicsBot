@@ -22,6 +22,12 @@ Windows: run `comicsbot-setup.exe` from the [Releases](../../releases) page.
 
 Installer options, upgrades and running from source: see [Installation](https://github.com/dxcufgb/DiscordComicsBot/wiki/Installation) in the wiki.
 
+## Christmas card
+
+On December 24 the bot posts its own Christmas card in each server's comics channel, once a year, from 09:00 (the
+host's local time); if it was not running then, it catches up later that day. It needs the **Attach Files**
+permission in that channel. Turn it off with `CHRISTMAS_GREETING=false` in `.env`.
+
 ## Documentation
 
 The full guide is in the [wiki](https://github.com/dxcufgb/DiscordComicsBot/wiki):

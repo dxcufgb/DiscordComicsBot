@@ -55,6 +55,9 @@ PLATFORM_FILES = {
 EXECUTABLE = {"start-bot.sh", "install.sh"}
 ZIP_EPOCH = 315532800  # 1980-01-01, the earliest time a zip file can store
 CRLF_SUFFIXES = {".bat", ".ps1"}
+# What a folder in COMMON ships, and which of it is copied byte for byte (no line ending changes).
+PACKAGE_SUFFIXES = {".py", ".jpg"}
+BINARY_SUFFIXES = {".jpg"}
 INIT_FILE = "comicsbot/__init__.py"
 ASSET_LIST = "release-assets.txt"
 CHECKSUMS = "SHA256SUMS.txt"
@@ -162,14 +165,18 @@ def collect(root: Path, platform: str, version: str | None = None) -> list[tuple
     for name in COMMON + PLATFORM_FILES[platform]:
         path = root / name
         if path.is_dir():
-            members = sorted(p for p in path.rglob("*.py") if "__pycache__" not in p.parts)
+            members = sorted(
+                p for p in path.rglob("*") if p.suffix in PACKAGE_SUFFIXES and "__pycache__" not in p.parts
+            )
         elif path.is_file():
             members = [path]
         else:
             raise SystemExit(f"missing release file: {name}")
         for member in members:
             relative = member.relative_to(root).as_posix()
-            data = member.read_bytes().replace(b"\r\n", b"\n")
+            data = member.read_bytes()
+            if member.suffix not in BINARY_SUFFIXES:
+                data = data.replace(b"\r\n", b"\n")
             if relative == INIT_FILE and version is not None:
                 data = stamp_version(data, version)
             if member.suffix in CRLF_SUFFIXES:
